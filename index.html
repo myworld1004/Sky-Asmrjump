@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#070914" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
 <title>네온 점퍼: 룰렛 & 스킨 러너</title>
 <style>
 * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
@@ -1159,5 +1163,6 @@ drawRouletteWheel(wheelAngle);
 requestAnimationFrame(loop);
 })();
 </script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js"));}</script>
 </body>
 </html>
