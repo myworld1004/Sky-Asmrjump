@@ -495,27 +495,27 @@
 
       const PLAT_TYPES = [
         { id: 'mallang',    label: '복숭아 말랑이', sfx: '쫀득~ 뽀잉!',   superJump: false },
-        { id: 'keycap',     label: '청축 키캡',      sfx: '바사삭~ 차르르!',     superJump: false },
+        { id: 'keycap',     label: '청축 키캡',      sfx: '딸깍! 탁!',     superJump: false },
         { id: 'wappuball',  label: '왕와뿌볼',      sfx: '차르르~ 뽀글!', superJump: false },
         { id: 'popit',      label: '무지개 팝잇',    sfx: '쫀득+차르르 2칸 슝!',  superJump: true  },
-        { id: 'slime',      label: '버터 슬라임',    sfx: '쫀득쫀득~ 뽀잉!',     superJump: false },
-        { id: 'acrylic',    label: '크리스탈 아크릴', sfx: '사르르~ 바삭!',   superJump: false },
-        { id: 'velvet',     label: '벨벳 모루폼폼',  sfx: '푹~ 말랑!',   superJump: false },
-        { id: 'bubblewrap', label: '버블랩 뽁뽁이',  sfx: '차락차락~!',     superJump: false },
-        { id: 'gummy',      label: '곰돌이 젤리',    sfx: '젤리젤리~ 탱!',   superJump: false },
+        { id: 'slime',      label: '버터 슬라임',    sfx: '질척~ 찌익!',     superJump: false },
+        { id: 'acrylic',    label: '크리스탈 아크릴', sfx: '또롱~ 똑!',   superJump: false },
+        { id: 'velvet',     label: '벨벳 모루폼폼',  sfx: '보송~ 푹!',   superJump: false },
+        { id: 'bubblewrap', label: '버블랩 뽁뽁이',  sfx: '뽁! 뽁! 뽁!',     superJump: false },
+        { id: 'gummy',      label: '곰돌이 젤리',    sfx: '띠요옹~ 탱!',   superJump: false },
         { id: 'soap',       label: '비누 거품',      sfx: '뽀글뽀글 퐁퐁!',  superJump: false },
         { id: 'sand',       label: '키네틱 샌드',    sfx: '사락~ 스르륵',    superJump: false },
-        { id: 'macaron',    label: '딸기 마카롱',    sfx: '바삭! 쫀득~',     superJump: false },
-        { id: 'honey',      label: '벌집 꿀',        sfx: '사각! 끈적~',     superJump: false },
+        { id: 'macaron',    label: '딸기 마카롱',    sfx: '바삭! 사르르',     superJump: false },
+        { id: 'honey',      label: '벌집 꿀',        sfx: '쩌억~ 끈적',     superJump: false },
         { id: 'ice',        label: '얼음 큐브',      sfx: '달그락~ 쨍!',     superJump: false },
         { id: 'wood',       label: '원목 블록',      sfx: '똑! 또독!',       superJump: false },
         { id: 'water',      label: '물방울',         sfx: '똑~ 퐁당!',       superJump: false },
         { id: 'soda',       label: '탄산 소다',      sfx: '치익~ 톡톡!',     superJump: false },
-        { id: 'marshmallow',label: '구름 마시멜로',  sfx: '푹신~ 몽글',      superJump: false },
+        { id: 'marshmallow',label: '구름 마시멜로',  sfx: '몽글~ 푹신',      superJump: false },
         { id: 'paper',      label: '크래프트지',     sfx: '바스락 바스락!',  superJump: false },
-        { id: 'pudding',    label: '커스터드 푸딩',  sfx: '탱글~ 출렁!',     superJump: false },
+        { id: 'pudding',    label: '커스터드 푸딩',  sfx: '탱글탱글 출렁~',     superJump: false },
         { id: 'marble',     label: '유리 구슬',      sfx: '또르르~ 짤랑!',   superJump: false },
-        { id: 'tofu',       label: '말랑 두부',      sfx: '몰캉~ 찰박',      superJump: false },
+        { id: 'tofu',       label: '말랑 두부',      sfx: '찰박! 몰캉',      superJump: false },
         { id: 'choco',      label: '판 초콜릿',      sfx: '딱! 똑 부러짐',   superJump: false },
         { id: 'leaf',       label: '가을 낙엽',      sfx: '바삭바삭~ 사각',  superJump: false },
       ];
@@ -598,7 +598,7 @@
         let bgmTimer = null;
         let noteIdx = 0;
         let activeVoices = 0;
-        const MAX_VOICES = 6;
+        const MAX_VOICES = 28;
         const lastPlayTime = Object.create(null);
         const bgmNotes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 783.99];
 
@@ -807,93 +807,160 @@
           tone(c, freq, freq * 2.4, 0.07, 'sine', gain, delay);
         }
 
+        // 비브라토(떨림) 톤: 젤리·고무 느낌
+        function wobble(c, freq, dur, lfoHz, depth, type, gain, delay = 0) {
+          const t0 = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const lfo = c.createOscillator();
+          const lfoGain = c.createGain();
+          const g = c.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          lfo.frequency.value = lfoHz;
+          lfoGain.gain.setValueAtTime(depth, t0);
+          lfoGain.gain.exponentialRampToValueAtTime(Math.max(0.01, depth * 0.1), t0 + dur);
+          lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(gain, t0 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(g); g.connect(masterOut(c));
+          osc.start(t0); lfo.start(t0);
+          osc.stop(t0 + dur + 0.02); lfo.stop(t0 + dur + 0.02);
+          trackVoice(dur + delay);
+        }
+        // 필터가 움직이는 노이즈: 끈적·질척 느낌
+        function sweep(c, dur, f0, f1, q, gain, delay = 0, attack = 0.01, ftype = 'bandpass') {
+          const t0 = c.currentTime + delay;
+          const n = Math.max(1, Math.floor(c.sampleRate * dur));
+          const buf = c.createBuffer(1, n, c.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+          const src = c.createBufferSource();
+          src.buffer = buf;
+          const f = c.createBiquadFilter();
+          f.type = ftype; f.Q.value = q;
+          f.frequency.setValueAtTime(f0, t0);
+          f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+          const g = c.createGain();
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(gain, t0 + attack);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          src.connect(f); f.connect(g); g.connect(masterOut(c));
+          src.start(t0); src.stop(t0 + dur + 0.02);
+          trackVoice(dur + delay);
+        }
+        // 짧고 날카로운 팝
+        function pop(c, freq, gain, delay = 0) {
+          nz(c, 0.012, 'bandpass', freq, 1.5, gain, delay, 0.001);
+          tone(c, freq * 0.5, freq * 0.2, 0.03, 'sine', gain * 0.5, delay);
+        }
+
         function playAsmr(type) {
           const c = canPlay(type, 50);
           if (!c) return;
 
           switch (type) {
-            case 'mallang':
-            case 'slime':
-            case 'velvet':
-              squish(c, type === 'mallang' ? 1 : type === 'slime' ? 1.25 : 0.8);
+            // ── 말랑 계열: 각자 다른 질감 ──
+            case 'mallang':      // 쫀득~ 뽀잉! (눌렸다 튀는 스프링)
+              squish(c, 1);
+              tone(c, 160, 620, 0.2, 'sine', 0.12, 0.06);
               break;
-            case 'wappuball':
-            case 'keycap':
-            case 'acrylic':
-            case 'bubblewrap':
-              wappu(c, type === 'wappuball' ? 1 : type === 'keycap' ? 0.85 : type === 'acrylic' ? 1.2 : 1.05);
+            case 'slime':        // 질척~ 찌익 (젖은 필터 소리 + 기포)
+              sweep(c, 0.28, 300, 2200, 6, 0.3, 0, 0.02, 'lowpass');
+              plip(c, 260, 0.07, 0.12);
+              plip(c, 340, 0.05, 0.19);
               break;
-            case 'popit':
-              squish(c, 1.1);
-              wappu(c, 1, 0.06);
-              tone(c, 520, 1250, 0.2, 'sine', 0.09, 0.04);
+            case 'velvet':       // 보송 푹 (먹먹하고 부드러운 쿵)
+              sweep(c, 0.22, 500, 180, 0.8, 0.35, 0, 0.03, 'lowpass');
+              tone(c, 110, 80, 0.16, 'sine', 0.12);
               break;
-            case 'gummy':
-              squish(c, 1.45);
-              tone(c, 300, 180, 0.18, 'sine', 0.06, 0.05);
+            case 'marshmallow':  // 몽글~ (아주 느린 공기 소리 + 반짝)
+              sweep(c, 0.4, 700, 1400, 0.7, 0.2, 0, 0.08, 'lowpass');
+              tone(c, 1760, 1760, 0.25, 'sine', 0.025, 0.1);
               break;
-            case 'soap':
-              for (let i = 0; i < 5; i++) plip(c, 600 + Math.random() * 700, 0.07, i * 0.04 + Math.random() * 0.02);
+            case 'tofu':         // 찰박! (물기 있는 터짐)
+              nz(c, 0.06, 'bandpass', 1300, 1.2, 0.3);
+              plip(c, 300, 0.12, 0.02);
               break;
-            case 'sand':
-              nz(c, 0.32, 'lowpass', 1800, 0.7, 0.22, 0, 0.06);
-              crinkle(c, 0.25, 2500, 0.08, 0.02);
+            case 'gummy':        // 띠요옹~ (고무 떨림)
+              wobble(c, 230, 0.32, 22, 45, 'sine', 0.18);
               break;
-            case 'macaron':
-              wappu(c, 0.7);
-              squish(c, 1.2, 0.06);
+            case 'pudding':      // 탱글탱글 출렁 (느린 흔들림)
+              wobble(c, 150, 0.45, 9, 25, 'triangle', 0.16);
+              nz(c, 0.05, 'lowpass', 800, 0.7, 0.12);
               break;
-            case 'honey':
-              wappu(c, 0.55);
-              squish(c, 0.65, 0.05);
+            // ── 디저트·바삭 계열 ──
+            case 'macaron':      // 바삭! (얇은 껍질 깨짐)
+              crinkle(c, 0.09, 2600, 0.7);
+              sweep(c, 0.14, 900, 400, 1, 0.3, 0.05, 0.01, 'lowpass');
               break;
-            case 'ice':
-              chime(c, 1900 + Math.random() * 300, 0.09);
-              knock(c, 900, 0.1, 0.04);
-              chime(c, 2600, 0.05, 0.08);
+            case 'honey':        // 쩌억~ (끈적하게 늘어나는 소리)
+              sweep(c, 0.38, 250, 1500, 4, 1.1, 0, 0.05);
+              tone(c, 140, 110, 0.3, 'sine', 0.08);
               break;
-            case 'wood':
-              knock(c, 420, 0.22);
-              knock(c, 460, 0.12, 0.09);
-              break;
-            case 'water':
-              plip(c, 520, 0.16);
-              plip(c, 880, 0.07, 0.11);
-              break;
-            case 'soda':
-              nz(c, 0.45, 'highpass', 5000, 0.7, 0.07, 0, 0.01);
-              for (let i = 0; i < 6; i++) plip(c, 1400 + Math.random() * 1600, 0.035, 0.03 + Math.random() * 0.3);
-              break;
-            case 'marshmallow':
-              squish(c, 0.6);
-              nz(c, 0.2, 'lowpass', 600, 0.7, 0.08, 0, 0.04);
-              break;
-            case 'paper':
-              crinkle(c, 0.35, 1800, 0.22);
-              break;
-            case 'pudding':
-              squish(c, 1.05);
-              tone(c, 200, 260, 0.08, 'sine', 0.07, 0.08);
-              tone(c, 260, 200, 0.08, 'sine', 0.05, 0.16);
-              break;
-            case 'marble':
-              chime(c, 2400, 0.07);
-              knock(c, 1500, 0.08, 0.05);
-              chime(c, 2900, 0.05, 0.12);
-              chime(c, 2700, 0.03, 0.19);
-              break;
-            case 'tofu':
-              squish(c, 0.9);
-              plip(c, 380, 0.08, 0.07);
-              break;
-            case 'choco':
+            case 'choco':        // 딱! (단단하게 부러짐)
               nz(c, 0.03, 'highpass', 2500, 0.7, 0.35);
               knock(c, 650, 0.12, 0.005);
               crinkle(c, 0.08, 3000, 0.08, 0.02);
               break;
-            case 'leaf':
-              crinkle(c, 0.3, 1200, 0.2);
-              nz(c, 0.18, 'bandpass', 3500, 1, 0.05);
+            case 'wappuball':    // 차르르 (작은 구슬 부서짐)
+              wappu(c, 1);
+              break;
+            case 'paper':        // 바스락 바스락
+              crinkle(c, 0.35, 1800, 0.22);
+              break;
+            case 'leaf':         // 바삭바삭 사각 (낮고 건조하게)
+              crinkle(c, 0.3, 900, 0.22);
+              nz(c, 0.15, 'bandpass', 2600, 1.2, 0.05, 0.05);
+              break;
+            case 'sand':         // 사락~ (부드러운 흘러내림)
+              nz(c, 0.32, 'lowpass', 1800, 0.7, 0.22, 0, 0.06);
+              crinkle(c, 0.25, 2500, 0.06, 0.02);
+              break;
+            case 'bubblewrap':   // 뽁! 뽁! 뽁! (연속 팝)
+              pop(c, 1600, 0.45);
+              pop(c, 1900, 0.35, 0.07);
+              pop(c, 1400, 0.4, 0.15);
+              break;
+            case 'popit':        // 뽁~ 슝! (팝 + 상승음)
+              pop(c, 1100, 0.4);
+              tone(c, 400, 1400, 0.25, 'sine', 0.12, 0.03);
+              break;
+            // ── 물·얼음 계열 ──
+            case 'water':        // 똑~ 퐁당!
+              plip(c, 520, 0.16);
+              plip(c, 880, 0.07, 0.11);
+              break;
+            case 'soap':         // 뽀글뽀글
+              for (let i = 0; i < 5; i++) plip(c, 600 + Math.random() * 700, 0.07, i * 0.04 + Math.random() * 0.02);
+              break;
+            case 'soda':         // 치익~ 톡톡
+              nz(c, 0.45, 'highpass', 5000, 0.7, 0.07, 0, 0.01);
+              for (let i = 0; i < 6; i++) plip(c, 1400 + Math.random() * 1600, 0.035, 0.03 + Math.random() * 0.3);
+              break;
+            case 'ice':          // 달그락~ 쨍!
+              chime(c, 1900 + Math.random() * 300, 0.09);
+              knock(c, 900, 0.1, 0.04);
+              chime(c, 2600, 0.05, 0.08);
+              break;
+            case 'acrylic':      // 또롱~ (맑은 플라스틱 울림)
+              chime(c, 1250, 0.1);
+              knock(c, 700, 0.08);
+              break;
+            // ── 딸깍 계열 ──
+            case 'keycap':       // 딸깍! (기계식 키보드)
+              nz(c, 0.012, 'highpass', 4000, 0.7, 0.3);
+              knock(c, 230, 0.16, 0.012);
+              break;
+            case 'wood':         // 똑! 또독!
+              knock(c, 420, 0.22);
+              knock(c, 460, 0.12, 0.09);
+              break;
+            case 'marble':       // 또르르~ 짤랑
+              chime(c, 2400, 0.07);
+              knock(c, 1500, 0.08, 0.05);
+              chime(c, 2900, 0.05, 0.12);
+              chime(c, 2700, 0.03, 0.19);
               break;
             case 'heart':
               tone(c, 784, 1046.5, 0.12, 'sine', 0.12, 0);
