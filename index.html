@@ -921,6 +921,9 @@
 
       // ----- 말랑이 캐릭터 -----
       const blinkEyes = [];
+      const happyEyes = [];
+      const arms = [];
+      let mouthClosed = null, mouthOpen = null, bodyMesh = null;
       let playerGroup = null;
       let playerBuiltSkin = '';
       const playerPivot = new THREE.Group();
@@ -929,12 +932,15 @@
       function buildPlayer(s) {
         if (playerGroup) playerPivot.remove(playerGroup);
         blinkEyes.length = 0;
+        happyEyes.length = 0;
+        arms.length = 0;
         const g = new THREE.Group();
         const R = PLAYER_R;
         const bodyMat = mat(s.color, { roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15, sheen: 0.6, sheenColor: new THREE.Color('#ffffff') });
         const earMat = mat(s.ear, { roughness: 0.35 });
 
         const body = new THREE.Mesh(sphereGeo, bodyMat);
+        bodyMesh = body;
         body.scale.set(R * 1.08, R * 0.92, R * 0.95);
         g.add(body);
 
@@ -957,24 +963,49 @@
 
           const eye = new THREE.Group();
           const ball = new THREE.Mesh(sphereGeo, new THREE.MeshPhysicalMaterial({ color: '#2b1822', roughness: 0.1, clearcoat: 1 }));
-          ball.scale.set(R * 0.17, R * 0.22, R * 0.1);
+          ball.scale.set(R * 0.2, R * 0.26, R * 0.1);
           eye.add(ball);
           const hl = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-          hl.scale.setScalar(R * 0.075);
-          hl.position.set(-R * 0.05, R * 0.08, R * 0.08);
+          hl.scale.setScalar(R * 0.09);
+          hl.position.set(-R * 0.06, R * 0.1, R * 0.08);
           eye.add(hl);
           const hl2 = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: '#ffffff' }));
           hl2.scale.setScalar(R * 0.035);
           hl2.position.set(R * 0.06, -R * 0.08, R * 0.08);
           eye.add(hl2);
-          eye.position.set(side * R * 0.36, R * 0.08, R * 0.86);
+          // 눈 아래 반짝이는 별빛
+          const hl3 = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: '#ffd6f0' }));
+          hl3.scale.set(R * 0.08, R * 0.04, R * 0.03);
+          hl3.position.set(0, -R * 0.17, R * 0.06);
+          eye.add(hl3);
+          eye.position.set(side * R * 0.34, R * 0.0, R * 0.87);
           eye.rotation.y = side * 0.32;
           g.add(eye);
           blinkEyes.push(eye);
 
+          // 행복한 ^^ 눈 (슈퍼점프 때)
+          const happy = new THREE.Mesh(new THREE.TorusGeometry(R * 0.13, R * 0.035, 6, 16, Math.PI), new THREE.MeshBasicMaterial({ color: '#2b1822' }));
+          happy.position.copy(eye.position);
+          happy.position.z += R * 0.06;
+          happy.rotation.y = side * 0.32;
+          happy.visible = false;
+          g.add(happy);
+          happyEyes.push(happy);
+
+          // 짧은 팔
+          const armPivot = new THREE.Group();
+          armPivot.position.set(side * R * 0.95, -R * 0.25, R * 0.15);
+          const arm = new THREE.Mesh(sphereGeo, bodyMat);
+          arm.scale.set(R * 0.2, R * 0.3, R * 0.2);
+          arm.position.set(side * R * 0.08, -R * 0.15, 0);
+          armPivot.add(arm);
+          armPivot.userData.side = side;
+          g.add(armPivot);
+          arms.push(armPivot);
+
           const cheek = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: s.cheek, transparent: true, opacity: 0.55 }));
-          cheek.scale.set(R * 0.2, R * 0.12, R * 0.05);
-          cheek.position.set(side * R * 0.66, -R * 0.12, R * 0.72);
+          cheek.scale.set(R * 0.24, R * 0.15, R * 0.05);
+          cheek.position.set(side * R * 0.64, -R * 0.2, R * 0.74);
           cheek.rotation.y = side * 0.75;
           g.add(cheek);
         });
@@ -987,13 +1018,28 @@
           beak.position.set(0, -R * 0.1, R * 0.98);
           g.add(beak);
         } else {
-          const arc = new THREE.TorusGeometry(R * 0.09, R * 0.025, 6, 16, Math.PI);
+          const arc = new THREE.TorusGeometry(R * 0.08, R * 0.025, 6, 16, Math.PI);
+          mouthClosed = new THREE.Group();
           [-1, 1].forEach(side => {
             const m = new THREE.Mesh(arc, mouthMat);
             m.rotation.z = Math.PI;
-            m.position.set(side * R * 0.09, -R * 0.1, R * 0.93);
-            g.add(m);
+            m.position.set(side * R * 0.08, 0, 0);
+            mouthClosed.add(m);
           });
+          mouthClosed.position.set(0, -R * 0.22, R * 0.93);
+          g.add(mouthClosed);
+          // 신나서 벌린 입 + 혀
+          mouthOpen = new THREE.Group();
+          const om = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: '#7a2e4a' }));
+          om.scale.set(R * 0.12, R * 0.1, R * 0.04);
+          mouthOpen.add(om);
+          const tongue = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: '#ff7aa2' }));
+          tongue.scale.set(R * 0.08, R * 0.05, R * 0.04);
+          tongue.position.set(0, -R * 0.04, R * 0.01);
+          mouthOpen.add(tongue);
+          mouthOpen.position.set(0, -R * 0.25, R * 0.92);
+          mouthOpen.visible = false;
+          g.add(mouthOpen);
         }
 
         // 장식
@@ -1144,6 +1190,7 @@
       createPlat.key = p => visualType(p).id;
 
       let mode = 'start';
+      let lastLandY = 0;
       let paused = false;
       let platforms = [];
       let heartsItems = [];
@@ -1252,6 +1299,8 @@
         player.y = startPlat.y - PLAYER_R;
         player.vx = 0;
         player.vy = V0_1;
+        player.happy = 0;
+        lastLandY = startPlat.y;
         player.scaleX = 0.88;
         player.scaleY = 1.16;
         player.facing = 1;
@@ -1360,6 +1409,8 @@
               player.scaleX = isSuper ? 0.74 : 0.82;
               player.scaleY = isSuper ? 1.32 : 1.22;
               p.bounce = 1;
+              lastLandY = p.y;
+              if (isSuper) player.happy = 0.7;
 
               AudioEngine.playAsmr(visualType(p).id);
               spawnBurst(p.x, p.y, isSuper ? '#ffd43b' : '#ff85b3');
@@ -1418,7 +1469,10 @@
           if (pt.life <= 0) particles.splice(i, 1);
         }
 
-        if (player.y - PLAYER_R > viewH - cameraY + 40) {
+        // 마지막으로 밟은 발판 아래로 떨어지면 게임오버
+        if (player.happy > 0) player.happy -= dt;
+        if ((player.vy > 0 && player.y + PLAYER_R > lastLandY + 46) || player.y - PLAYER_R > viewH - cameraY + 40) {
+          spawnBurst(player.x, player.y, '#ff85b3');
           triggerGameOver();
         }
       }
@@ -1450,7 +1504,19 @@
         playerPivot.rotation.y += (targetRot - playerPivot.rotation.y) * 0.15;
         playerPivot.rotation.z = -player.vx / 330 * 0.12;
         const blink = (nowSec % 3.2) < 0.13 ? 0.12 : 1;
-        blinkEyes.forEach(e => { e.scale.y = blink; });
+        const isHappy = player.happy > 0;
+        blinkEyes.forEach(e => { e.scale.y = blink; e.visible = !isHappy; });
+        happyEyes.forEach(e => { e.visible = isHappy; });
+        if (mouthOpen && mouthClosed) {
+          const open = isHappy || player.vy < -350;
+          mouthOpen.visible = open;
+          mouthClosed.visible = !open;
+        }
+        // 팔 파닥파닥 (올라갈 땐 만세, 떨어질 땐 파닥)
+        const flap = player.vy < 0 ? 2.3 : 0.7 + Math.sin(nowSec * 22) * 0.5;
+        arms.forEach(a => { a.rotation.z += (a.userData.side * flap - a.rotation.z) * 0.25; });
+        // 몸 말랑 흔들림
+        if (bodyMesh) bodyMesh.rotation.z = Math.sin(nowSec * 6) * 0.04;
 
         for (let i = 0; i < particleMeshes.length; i++) {
           const m = particleMeshes[i];
