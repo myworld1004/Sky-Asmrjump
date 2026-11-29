@@ -347,6 +347,29 @@
       font-weight: 800;
       color: #593345;
     }
+    #zoneToast {
+      position: absolute;
+      top: 64px;
+      left: 50%;
+      transform: translate(-50%, -12px) scale(0.9);
+      z-index: 15;
+      background: rgba(255, 255, 255, 0.95);
+      border: 2px solid #ffc2da;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 15px;
+      font-weight: 900;
+      color: #c93772;
+      box-shadow: 0 4px 0 #f7bfd6;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #zoneToast.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
   </style>
 </head>
 <body>
@@ -365,6 +388,8 @@
         <button class="icon-btn" id="rouletteOpenBtn" type="button" title="룰렛">🎰</button>
       </div>
     </div>
+
+    <div id="zoneToast"></div>
 
     <div class="overlay" id="startOverlay">
       <div class="title-card">
@@ -1481,11 +1506,50 @@
         return PLAT_TYPES.find(t => t.id === th.force) || p.type;
       }
 
+      // 10층마다 바뀌는 ASMR 존
+      const ZONES = [
+        { name: '🍑 말랑말랑 존',   ids: ['mallang', 'slime', 'velvet', 'marshmallow', 'tofu'] },
+        { name: '🍰 디저트 존',     ids: ['macaron', 'pudding', 'choco', 'gummy', 'honey'] },
+        { name: '🍂 바삭바삭 존',   ids: ['wappuball', 'paper', 'leaf', 'sand', 'bubblewrap'] },
+        { name: '💧 물방울 얼음 존', ids: ['water', 'ice', 'soda', 'soap', 'acrylic'] },
+        { name: '🎹 딸깍딸깍 존',   ids: ['keycap', 'wood', 'marble', 'choco', 'ice'] },
+      ];
+      const ALL_IDS = PLAT_TYPES.filter(p => !p.superJump).map(p => p.id);
+      function zoneIndexOf(row) {
+        return Math.floor(Math.max(0, row) / 10);
+      }
+      function zoneOf(row) {
+        const zi = zoneIndexOf(row);
+        if (zi < ZONES.length) return ZONES[zi];
+        // 50층부터는 존이 다시 돌아오고, 다른 발판도 섞여 나옴
+        const z = ZONES[zi % ZONES.length];
+        return { name: z.name + ' ✨', ids: z.ids, mixed: true };
+      }
+      let lastPickedId = '';
       function pickPlatformType(rowIndex) {
         if (rowIndex <= 1) return PLAT_TYPES[0];
         if (rowIndex % (rowIndex > 40 ? 7 : 5) === 0) return PLAT_TYPES[3];
-        const pool = PLAT_TYPES.filter(p => p.id !== 'popit');
-        return pool[(rowIndex * 3 + Math.floor(Math.random() * pool.length)) % pool.length];
+        const z = zoneOf(rowIndex);
+        let pool = z.mixed && Math.random() < 0.4 ? ALL_IDS : z.ids;
+        // 존 경계 직전엔 다음 존 발판이 살짝 미리 등장
+        if (rowIndex % 10 >= 8 && Math.random() < 0.35) pool = zoneOf(rowIndex + 10 - (rowIndex % 10)).ids;
+        let id = pool[Math.floor(Math.random() * pool.length)];
+        if (id === lastPickedId) id = pool[(pool.indexOf(id) + 1) % pool.length];
+        lastPickedId = id;
+        return PLAT_TYPES.find(t => t.id === id) || PLAT_TYPES[0];
+      }
+
+      const zoneToast = document.getElementById('zoneToast');
+      let shownZone = -1;
+      let toastTimer = null;
+      function showZoneToast(row) {
+        const zi = zoneIndexOf(row);
+        if (zi === shownZone) return;
+        shownZone = zi;
+        zoneToast.textContent = `${zi * 10}층 · ${zoneOf(row).name}`;
+        zoneToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => zoneToast.classList.remove('show'), 1800);
       }
 
       function createPlatformAtRow(rowIndex, forceCenter = false) {
@@ -1567,6 +1631,9 @@
 
         mode = 'playing';
         paused = false;
+        lastPickedId = '';
+        shownZone = -1;
+        showZoneToast(0);
         updateHud(true);
       }
 
@@ -1677,6 +1744,7 @@
 
               if (p.row > currentFloor) {
                 currentFloor = p.row;
+                showZoneToast(currentFloor);
                 updateHud();
               }
               break;
