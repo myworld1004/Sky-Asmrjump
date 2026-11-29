@@ -431,7 +431,7 @@
         <button class="primary-btn" id="spinBtn" type="button">룰렛 돌리기 (15 ♥)</button>
         <div class="skin-chips" id="skinChips"></div>
         <div class="modal-title" style="margin-top:16px;">🧸 발판 스킨 뽑기</div>
-        <div class="roulette-status" id="themeStatus" style="margin-top:6px;">발판 모양과 소리를 통째로 바꿔봐!</div>
+        <div class="roulette-status" id="themeStatus" style="margin-top:6px;">장착한 발판이 모든 층에서 더 자주 나와!</div>
         <button class="primary-btn" id="themeSpinBtn" type="button">발판 뽑기 (15 ♥)</button>
         <div class="skin-chips" id="themeChips"></div>
       </div>
@@ -1500,10 +1500,7 @@
       let pointerTargetX = null;
 
       function visualType(p) {
-        if (p.type.superJump) return p.type;
-        const th = PLAT_THEMES.find(t => t.id === saveData.equippedTheme);
-        if (!th || !th.force) return p.type;
-        return PLAT_TYPES.find(t => t.id === th.force) || p.type;
+        return p.type;
       }
 
       // 10층마다 바뀌는 ASMR 존
@@ -1534,6 +1531,9 @@
         // 존 경계 직전엔 다음 존 발판이 살짝 미리 등장
         if (rowIndex % 10 >= 8 && Math.random() < 0.35) pool = zoneOf(rowIndex + 10 - (rowIndex % 10)).ids;
         let id = pool[Math.floor(Math.random() * pool.length)];
+        // 장착한 발판 스킨은 존과 상관없이 더 자주 등장 (전부 바꾸지는 않음)
+        const th = PLAT_THEMES.find(t => t.id === saveData.equippedTheme);
+        if (th && th.force && Math.random() < 0.3) id = th.force;
         if (id === lastPickedId) id = pool[(pool.indexOf(id) + 1) % pool.length];
         lastPickedId = id;
         return PLAT_TYPES.find(t => t.id === id) || PLAT_TYPES[0];
