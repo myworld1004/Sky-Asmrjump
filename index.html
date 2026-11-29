@@ -370,6 +370,49 @@
       opacity: 1;
       transform: translate(-50%, 0) scale(1);
     }
+    #comboPop {
+      position: absolute; left: 50%; top: 30%; z-index: 14;
+      transform: translate(-50%, 0) scale(0.6); opacity: 0; pointer-events: none;
+      font-size: 26px; font-weight: 900; color: #ff3b82; white-space: nowrap;
+      text-shadow: 0 3px 0 #fff, 0 0 12px rgba(255,255,255,0.9);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    #comboPop.show { opacity: 1; transform: translate(-50%, -10px) scale(1); }
+    #comboPop.good { color: #8a5a70; font-size: 18px; }
+    #comboPop.record { color: #ff9f1c; font-size: 30px; }
+    #achToast {
+      position: absolute; left: 50%; bottom: 24px; z-index: 25;
+      transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+      background: #fff; border: 2px solid #ffd166; border-radius: 18px; padding: 10px 16px;
+      font-size: 14px; font-weight: 900; color: #6b4a00; box-shadow: 0 4px 0 #f2c14e; white-space: nowrap;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #achToast.show { opacity: 1; transform: translate(-50%, 0); }
+    #tutorial {
+      position: absolute; left: 0; right: 0; bottom: 16%; z-index: 12; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    #tutorial.hidden { display: none; }
+    .tut-hand { font-size: 44px; animation: tutSwipe 1.4s ease-in-out infinite; }
+    .tut-text {
+      background: rgba(255,255,255,0.95); border: 2px solid #ffc2da; border-radius: 16px;
+      padding: 8px 14px; font-size: 14px; font-weight: 800; color: #5a3446; text-align: center; line-height: 1.5;
+    }
+    .tut-text span { font-size: 11px; color: #9e6580; }
+    @keyframes tutSwipe { 0%,100% { transform: translateX(-60px); } 50% { transform: translateX(60px); } }
+    .ach-item {
+      display: flex; align-items: center; gap: 10px; text-align: left;
+      background: #fff7fa; border: 2px solid #ffd4e5; border-radius: 14px; padding: 8px 10px; margin-bottom: 6px;
+    }
+    .ach-item.done { background: #fff8e1; border-color: #ffd166; }
+    .ach-icon { font-size: 22px; }
+    .ach-body { flex: 1; }
+    .ach-name { font-size: 13px; font-weight: 900; color: #4d293b; }
+    .ach-desc { font-size: 11px; font-weight: 700; color: #9e6580; }
+    .ach-bar { height: 6px; background: #ffe3ee; border-radius: 99px; margin-top: 4px; overflow: hidden; }
+    .ach-bar > div { height: 100%; background: #ff77aa; border-radius: 99px; }
+    .ach-reward { font-size: 12px; font-weight: 900; color: #c93772; white-space: nowrap; }
+    #comboPill { display: none; }
   </style>
 </head>
 <body>
@@ -380,6 +423,7 @@
       <div class="hud-group">
         <div class="pill" id="scorePill">층 0</div>
         <div class="pill" id="heartPill">♥ 0</div>
+        <div class="pill" id="comboPill">🔥 0</div>
       </div>
       <div class="hud-group">
         <button class="icon-btn" id="pauseBtn" type="button" title="일시정지">⏸</button>
@@ -390,6 +434,22 @@
     </div>
 
     <div id="zoneToast"></div>
+    <div id="comboPop"></div>
+    <div id="achToast"></div>
+    <div id="tutorial" class="hidden">
+      <div class="tut-hand">👆</div>
+      <div class="tut-text">화면을 누른 채 <b>좌우로</b> 움직여요!<br/><span>키보드: ← → 또는 A D</span></div>
+    </div>
+
+    <div class="modal hidden" id="achModal" style="z-index:40;">
+      <div class="modal-box">
+        <div class="modal-head">
+          <div class="modal-title">🏅 업적</div>
+          <button class="close-btn" id="closeAchBtn" type="button">✕</button>
+        </div>
+        <div id="achList"></div>
+      </div>
+    </div>
 
     <div class="overlay" id="startOverlay">
       <div class="title-card">
@@ -402,6 +462,7 @@
         <div class="secondary-row">
           <button class="sub-btn" id="startRouletteBtn" type="button">🎰 스킨 룰렛 (15♥)</button>
           <button class="sub-btn" id="startAsmrBtn" type="button">🎧 ASMR 도감</button>
+          <button class="sub-btn" id="startAchBtn" type="button">🏅 업적</button>
         </div>
       </div>
     </div>
@@ -413,9 +474,11 @@
         <div class="stat-box" id="gameoverStats">
           도달 층수: 0층 · 최고 기록: 0층 · 보유 하트: 0♥
         </div>
+        <button class="primary-btn" id="reviveBtn" type="button" style="margin-bottom:10px; background:linear-gradient(180deg,#ffd166 0%,#ff9f1c 100%); box-shadow:0 5px 0 #d9822b;">💖 이어하기 (10♥)</button>
         <button class="primary-btn" id="retryBtn" type="button">다시 점프하기</button>
         <div class="secondary-row">
           <button class="sub-btn" id="goRouletteBtn" type="button">🎰 스킨 룰렛 (15♥)</button>
+          <button class="sub-btn" id="goAchBtn" type="button">🏅 업적</button>
         </div>
       </div>
     </div>
@@ -447,6 +510,7 @@
         <button class="primary-btn" id="resumeBtn" type="button">계속하기</button>
         <div class="secondary-row">
           <button class="sub-btn" id="pauseRestartBtn" type="button">↻ 처음부터</button>
+          <button class="sub-btn" id="pauseAchBtn" type="button">🏅 업적</button>
         </div>
       </div>
     </div>
@@ -555,6 +619,12 @@
           volume: Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 0.8,
           lastLogin: typeof parsed.lastLogin === 'string' ? parsed.lastLogin : '',
           streak: Number.isFinite(parsed.streak) ? parsed.streak : 0,
+          tutorialDone: !!parsed.tutorialDone,
+          maxCombo: Number.isFinite(parsed.maxCombo) ? parsed.maxCombo : 0,
+          stomps: Number.isFinite(parsed.stomps) ? parsed.stomps : 0,
+          stompedTypes: Array.isArray(parsed.stompedTypes) ? parsed.stompedTypes : [],
+          achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
+          revives: Number.isFinite(parsed.revives) ? parsed.revives : 0,
         };
       }
 
@@ -1002,6 +1072,15 @@
 
         return {
           playAsmr,
+          playCombo(n) {
+            const c = canPlay('combo', 30);
+            if (!c) return;
+            const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+            const semi = scale[Math.min(n - 1, scale.length - 1)];
+            const f = 880 * Math.pow(2, semi / 12);
+            tone(c, f, f, 0.18, 'sine', 0.07, 0.02);
+            tone(c, f * 2, f * 2, 0.1, 'sine', 0.025, 0.02);
+          },
           setVolume(v) {
             volume = v;
             if (master && ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
@@ -1027,6 +1106,34 @@
       const scene = new THREE.Scene();
       scene.background = new THREE.Color('#ffeaf2');
       scene.fog = new THREE.Fog('#ffeaf2', 900, 1700);
+      const bgTarget = new THREE.Color('#ffeaf2');
+
+      // 최고 기록 라인
+      const bestLine = new THREE.Group();
+      {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(2000, 3, 3), new THREE.MeshBasicMaterial({ color: '#ffb703', transparent: true, opacity: 0.85 }));
+        bestLine.add(bar);
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 64;
+        const g = cv.getContext('2d');
+        bestLine.userData.draw = n => {
+          g.clearRect(0, 0, 256, 64);
+          g.fillStyle = '#ffffff';
+          g.beginPath(); g.roundRect(4, 8, 248, 48, 24); g.fill();
+          g.strokeStyle = '#ffb703'; g.lineWidth = 4; g.stroke();
+          g.fillStyle = '#b86e00'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(`🏆 최고 ${n}층`, 128, 33);
+          tex.needsUpdate = true;
+        };
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+        label.scale.set(120, 30, 1);
+        label.position.set(0, 20, 10);
+        bestLine.add(label);
+        bestLine.visible = false;
+      }
+      scene.add(bestLine);
 
       const camera = new THREE.PerspectiveCamera(40, 1, 10, 4000);
       scene.add(new THREE.HemisphereLight('#ffffff', '#ffd1e3', 1.25));
@@ -1542,6 +1649,14 @@
       createPlat.key = p => visualType(p).id;
 
       let mode = 'start';
+      let combo = 0;
+      let lastLandRow = 0;
+      let lastLandPlat = null;
+      let revivedThisRun = false;
+      let runStartBest = 0;
+      let recordShown = false;
+      let shake = 0;
+      const vibrate = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
       let lastLandY = 0;
       let paused = false;
       let platforms = [];
@@ -1572,11 +1687,11 @@
 
       // 10층마다 바뀌는 ASMR 존
       const ZONES = [
-        { name: '🍑 말랑말랑 존',   ids: ['mallang', 'slime', 'velvet', 'marshmallow', 'tofu'] },
-        { name: '🍰 디저트 존',     ids: ['macaron', 'pudding', 'choco', 'gummy', 'honey'] },
-        { name: '🍂 바삭바삭 존',   ids: ['wappuball', 'paper', 'leaf', 'sand', 'bubblewrap'] },
-        { name: '💧 물방울 얼음 존', ids: ['water', 'ice', 'soda', 'soap', 'acrylic'] },
-        { name: '🎹 딸깍딸깍 존',   ids: ['keycap', 'wood', 'marble', 'choco', 'ice'] },
+        { name: '🍑 말랑말랑 존',   bg: '#ffeaf2', ids: ['mallang', 'slime', 'velvet', 'marshmallow', 'tofu'] },
+        { name: '🍰 디저트 존',     bg: '#fff1dc', ids: ['macaron', 'pudding', 'choco', 'gummy', 'honey'] },
+        { name: '🍂 바삭바삭 존',   bg: '#fbecd9', ids: ['wappuball', 'paper', 'leaf', 'sand', 'bubblewrap'] },
+        { name: '💧 물방울 얼음 존', bg: '#e3f4ff', ids: ['water', 'ice', 'soda', 'soap', 'acrylic'] },
+        { name: '🎹 딸깍딸깍 존',   bg: '#efe9ff', ids: ['keycap', 'wood', 'marble', 'choco', 'ice'] },
       ];
       const ALL_IDS = PLAT_TYPES.filter(p => !p.superJump).map(p => p.id);
       function zoneIndexOf(row) {
@@ -1692,6 +1807,12 @@
         player.vy = V0_1;
         player.happy = 0;
         lastLandY = startPlat.y;
+        lastLandPlat = startPlat;
+        lastLandRow = 0;
+        combo = 0;
+        revivedThisRun = false;
+        runStartBest = saveData.bestFloor;
+        recordShown = false;
         player.scaleX = 0.88;
         player.scaleY = 1.16;
         player.facing = 1;
@@ -1702,6 +1823,7 @@
         shownZone = -1;
         showZoneToast(0);
         updateHud(true);
+        if (!saveData.tutorialDone) showTutorial();
       }
 
       const scorePill = document.getElementById('scorePill');
@@ -1710,11 +1832,14 @@
 
       let lastHudText = '';
       function updateHud(force = false) {
-        const text = `${currentFloor}|${saveData.hearts}`;
+        const text = `${currentFloor}|${saveData.hearts}|${combo}`;
         if (!force && text === lastHudText) return;
         lastHudText = text;
         scorePill.textContent = `층 ${currentFloor}`;
         heartPill.textContent = `♥ ${saveData.hearts}`;
+        const cp = document.getElementById('comboPill');
+        cp.style.display = combo >= 2 ? 'inline-flex' : 'none';
+        cp.textContent = `🔥 ${combo}`;
         bgmBtn.classList.toggle('active', AudioEngine.isBgmOn());
       }
 
@@ -1743,8 +1868,16 @@
           saveData.bestFloor = currentFloor;
           persistSave();
         }
-        document.getElementById('gameoverStats').textContent =
-          `도달 층수: ${currentFloor}층 · 최고 기록: ${saveData.bestFloor}층 · 보유 하트: ${saveData.hearts}♥`;
+        hideTutorial();
+        const isRecord = currentFloor > runStartBest && runStartBest > 0;
+        document.getElementById('gameoverStats').innerHTML =
+          `${isRecord ? '🎉 <b style="color:#ff9f1c">신기록!</b><br/>' : ''}도달 층수: ${currentFloor}층 · 최고 기록: ${saveData.bestFloor}층<br/>최대 콤보: ${saveData.maxCombo} · 보유 하트: ${saveData.hearts}♥`;
+        const rb = document.getElementById('reviveBtn');
+        rb.style.display = revivedThisRun ? 'none' : 'block';
+        rb.disabled = saveData.hearts < 10;
+        rb.textContent = saveData.hearts < 10 ? '💖 이어하기 (하트 10개 필요)' : '💖 이어하기 (10♥)';
+        persistSave();
+        checkAchievements();
         document.getElementById('gameoverOverlay').classList.remove('hidden');
       }
 
@@ -1804,14 +1937,47 @@
               player.scaleY = isSuper ? 1.32 : 1.22;
               p.bounce = 1;
               lastLandY = p.y;
+              lastLandPlat = p;
               if (isSuper) player.happy = 0.7;
 
               AudioEngine.playAsmr(visualType(p).id);
               spawnBurst(p.x, p.y, isSuper ? '#ffd43b' : '#ff85b3');
+              vibrate(isSuper ? 30 : 12);
+              if (isSuper) shake = 1;
+              onStomp(p);
+
+              if (p.row > lastLandRow) {
+                // 새 발판으로 올라감 → 콤보 판정
+                const offset = Math.abs(player.x - p.x);
+                if (offset < p.w * 0.2) {
+                  combo++;
+                  AudioEngine.playCombo(combo);
+                  popText(combo >= 2 ? `PERFECT! ×${combo}` : 'PERFECT!', '');
+                  if (combo % 5 === 0) {
+                    saveData.hearts += 1 + Math.floor(combo / 10);
+                    spawnBurst(p.x, p.y - 30, '#ff4d8d');
+                    AudioEngine.playAsmr('heart');
+                  }
+                  if (combo > saveData.maxCombo) saveData.maxCombo = combo;
+                } else {
+                  if (combo >= 3) popText('GOOD', 'good');
+                  combo = 0;
+                }
+                lastLandRow = p.row;
+                updateHud(true);
+                checkAchievements();
+              }
 
               if (p.row > currentFloor) {
                 currentFloor = p.row;
                 showZoneToast(currentFloor);
+                if (!recordShown && runStartBest > 0 && currentFloor > runStartBest) {
+                  recordShown = true;
+                  popText('🎉 신기록!', 'record');
+                  AudioEngine.playAsmr('win');
+                  for (let k = 0; k < 3; k++) spawnBurst(player.x + (k - 1) * 40, player.y, ['#ffd166', '#ff77aa', '#9bf6ff'][k]);
+                }
+                if (currentFloor >= 3 && tutorialEl && !tutorialEl.classList.contains('hidden')) hideTutorial();
                 updateHud();
               }
               break;
@@ -1878,7 +2044,22 @@
 
         // 카메라: 살짝 아래에서 올려다보는 각도로 따라가기
         const centerY = wy(viewH * 0.5 - cameraY);
-        camera.position.set(Math.sin(nowSec * 0.3) * 18, centerY + viewH * 0.3, camDist * 0.97);
+        shake = Math.max(0, shake - 0.05);
+        const sx = shake ? (Math.random() - 0.5) * 16 * shake : 0;
+        const sy = shake ? (Math.random() - 0.5) * 16 * shake : 0;
+        camera.position.set(Math.sin(nowSec * 0.3) * 18 + sx, centerY + viewH * 0.3 + sy, camDist * 0.97);
+        const zb = (zoneOf(Math.max(currentFloor, 0)).bg) || '#ffeaf2';
+        bgTarget.set(zb);
+        scene.background.lerp(bgTarget, 0.03);
+        scene.fog.color.copy(scene.background);
+        bestLine.visible = mode !== 'start' && saveData.bestFloor > 0;
+        if (bestLine.visible) {
+          if (bestLine.userData.n !== saveData.bestFloor) {
+            bestLine.userData.n = saveData.bestFloor;
+            bestLine.userData.draw(saveData.bestFloor);
+          }
+          bestLine.position.set(0, wy(viewH - 95 - saveData.bestFloor * ROW_GAP) + 6, -10);
+        }
         camera.lookAt(0, centerY + viewH * 0.03, 0);
         sun.position.set(-250, centerY + 400, 500);
         sun.target.position.set(0, centerY, 0);
@@ -2307,9 +2488,141 @@
         });
       })();
 
+      // ===== 콤보 텍스트 =====
+      const comboPop = document.getElementById('comboPop');
+      let popTimer = null;
+      function popText(text, cls) {
+        comboPop.textContent = text;
+        comboPop.className = cls || '';
+        void comboPop.offsetWidth;
+        comboPop.classList.add('show');
+        clearTimeout(popTimer);
+        popTimer = setTimeout(() => comboPop.classList.remove('show'), 650);
+      }
+
+      // ===== 업적 =====
+      const ACHS = [
+        { id: 'f10',  icon: '🍑', name: '말랑말랑 존 졸업', desc: '10층 도달',  goal: 10,  reward: 10,  val: () => saveData.bestFloor },
+        { id: 'f20',  icon: '🍰', name: '디저트 존 정복',   desc: '20층 도달',  goal: 20,  reward: 15,  val: () => saveData.bestFloor },
+        { id: 'f30',  icon: '🍂', name: '바삭바삭 존 정복', desc: '30층 도달',  goal: 30,  reward: 20,  val: () => saveData.bestFloor },
+        { id: 'f50',  icon: '⛰️', name: '50층 등반가',      desc: '50층 도달',  goal: 50,  reward: 40,  val: () => saveData.bestFloor },
+        { id: 'f100', icon: '☁️', name: '하늘 끝 말랑이',   desc: '100층 도달', goal: 100, reward: 100, val: () => saveData.bestFloor },
+        { id: 'c5',   icon: '🔥', name: '퍼펙트 콤보 5',    desc: '연속 PERFECT 5번',  goal: 5,  reward: 10, val: () => saveData.maxCombo },
+        { id: 'c10',  icon: '🔥', name: '퍼펙트 콤보 10',   desc: '연속 PERFECT 10번', goal: 10, reward: 20, val: () => saveData.maxCombo },
+        { id: 'c20',  icon: '💥', name: '퍼펙트 콤보 20',   desc: '연속 PERFECT 20번', goal: 20, reward: 40, val: () => saveData.maxCombo },
+        { id: 's500', icon: '👣', name: '통통통 500',       desc: '발판 500번 밟기',   goal: 500, reward: 20, val: () => saveData.stomps },
+        { id: 'all24',icon: '🎧', name: 'ASMR 마스터',      desc: '24종 발판 모두 밟기', goal: PLAT_TYPES.length, reward: 50, val: () => saveData.stompedTypes.length },
+        { id: 'skins',icon: '🎀', name: '스킨 수집가',      desc: '말랑이 스킨 모두 모으기', goal: SKINS.length, reward: 50, val: () => saveData.unlockedSkins.length },
+        { id: 'rev1', icon: '💖', name: '다시 일어나!',     desc: '이어하기 1번',      goal: 1,  reward: 5,  val: () => saveData.revives },
+      ];
+      const achToast = document.getElementById('achToast');
+      const achQueue = [];
+      let achShowing = false;
+      function nextAchToast() {
+        if (achShowing || !achQueue.length) return;
+        achShowing = true;
+        achToast.textContent = achQueue.shift();
+        achToast.classList.add('show');
+        setTimeout(() => {
+          achToast.classList.remove('show');
+          setTimeout(() => { achShowing = false; nextAchToast(); }, 300);
+        }, 2000);
+      }
+      function checkAchievements() {
+        let changed = false;
+        ACHS.forEach(a => {
+          if (saveData.achievements.includes(a.id) || a.val() < a.goal) return;
+          saveData.achievements.push(a.id);
+          saveData.hearts += a.reward;
+          achQueue.push(`🏅 업적 달성! ${a.name} +${a.reward}♥`);
+          changed = true;
+        });
+        if (changed) {
+          AudioEngine.playAsmr('win');
+          persistSave();
+          updateHud(true);
+          nextAchToast();
+        }
+      }
+      function onStomp(p) {
+        saveData.stomps++;
+        const id = visualType(p).id;
+        if (!saveData.stompedTypes.includes(id)) saveData.stompedTypes.push(id);
+        if (saveData.stomps % 10 === 0) persistSave();
+      }
+      function renderAch() {
+        const list = document.getElementById('achList');
+        list.innerHTML = '';
+        ACHS.forEach(a => {
+          const done = saveData.achievements.includes(a.id);
+          const v = Math.min(a.goal, a.val());
+          const el = document.createElement('div');
+          el.className = 'ach-item' + (done ? ' done' : '');
+          el.innerHTML = `<div class="ach-icon">${done ? a.icon : '🔒'}</div>
+            <div class="ach-body"><div class="ach-name">${a.name}</div>
+            <div class="ach-desc">${a.desc} · ${v}/${a.goal}</div>
+            <div class="ach-bar"><div style="width:${(v / a.goal) * 100}%"></div></div></div>
+            <div class="ach-reward">${done ? '✅' : `+${a.reward}♥`}</div>`;
+          list.appendChild(el);
+        });
+      }
+      const achModal = document.getElementById('achModal');
+      ['startAchBtn', 'goAchBtn', 'pauseAchBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => {
+        checkAchievements();
+        renderAch();
+        achModal.classList.remove('hidden');
+      }));
+      document.getElementById('closeAchBtn').addEventListener('click', () => achModal.classList.add('hidden'));
+      // 스킨 수집 업적은 룰렛 후에도 체크
+      document.getElementById('spinBtn').addEventListener('click', () => setTimeout(checkAchievements, 2000));
+
+      // ===== 이어하기 =====
+      document.getElementById('reviveBtn').addEventListener('click', () => {
+        if (revivedThisRun || saveData.hearts < 10 || mode !== 'gameover') return;
+        saveData.hearts -= 10;
+        saveData.revives++;
+        revivedThisRun = true;
+        let target = lastLandPlat && platforms.includes(lastLandPlat) ? lastLandPlat : null;
+        if (!target) {
+          target = platforms.filter(pl => pl.y < viewH - cameraY).sort((a, b) => b.y - a.y)[0] || platforms[0];
+        }
+        target.amp = 0; // 부활 발판은 멈춤
+        player.x = target.x;
+        player.y = target.y - PLAYER_R;
+        player.vx = 0;
+        player.vy = V0_1;
+        lastLandY = target.y;
+        lastLandPlat = target;
+        combo = 0;
+        player.happy = 0.6;
+        document.getElementById('gameoverOverlay').classList.add('hidden');
+        mode = 'playing';
+        popText('💖 부활!', 'record');
+        AudioEngine.playAsmr('win');
+        persistSave();
+        updateHud(true);
+        checkAchievements();
+      });
+
+      // ===== 튜토리얼 =====
+      const tutorialEl = document.getElementById('tutorial');
+      let tutTimer = null;
+      function showTutorial() {
+        tutorialEl.classList.remove('hidden');
+        clearTimeout(tutTimer);
+        tutTimer = setTimeout(hideTutorial, 7000);
+      }
+      function hideTutorial() {
+        if (tutorialEl.classList.contains('hidden')) return;
+        tutorialEl.classList.add('hidden');
+        saveData.tutorialDone = true;
+        persistSave();
+      }
+
+      checkAchievements();
       updateHud(true);
     })();
   </script>
-<script>if("serviceWorker" in navigator){let r=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!r){r=true;location.reload();}});window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(g=>g.update()));}</script>
+<script>if("serviceWorker" in navigator){let r=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!r){r=true;location.reload();}});window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(g=>g && g.update()).catch(()=>{}));}</script>
 </body>
 </html>
