@@ -437,13 +437,13 @@
 
       const PLAT_TYPES = [
         { id: 'mallang',    label: '복숭아 말랑이', sfx: '쫀득~ 뽀잉!',   superJump: false },
-        { id: 'keycap',     label: '청축 키캡',      sfx: '딸깍! 탁!',     superJump: false },
+        { id: 'keycap',     label: '청축 키캡',      sfx: '바사삭~ 차르르!',     superJump: false },
         { id: 'wappuball',  label: '왕와뿌볼',      sfx: '차르르~ 뽀글!', superJump: false },
-        { id: 'popit',      label: '무지개 팝잇',    sfx: '뽁! 3칸 슝!',  superJump: true  },
-        { id: 'slime',      label: '버터 슬라임',    sfx: '찌익~ 퐁!',     superJump: false },
-        { id: 'acrylic',    label: '크리스탈 아크릴', sfx: '또롱~ 찰칵!',   superJump: false },
-        { id: 'velvet',     label: '벨벳 모루폼폼',  sfx: '보송~ 푹신!',   superJump: false },
-        { id: 'bubblewrap', label: '버블랩 뽁뽁이',  sfx: '뽁뽁! 팅!',     superJump: false },
+        { id: 'popit',      label: '무지개 팝잇',    sfx: '쫀득+차르르 3칸 슝!',  superJump: true  },
+        { id: 'slime',      label: '버터 슬라임',    sfx: '쫀득쫀득~ 뽀잉!',     superJump: false },
+        { id: 'acrylic',    label: '크리스탈 아크릴', sfx: '사르르~ 바삭!',   superJump: false },
+        { id: 'velvet',     label: '벨벳 모루폼폼',  sfx: '푹~ 말랑!',   superJump: false },
+        { id: 'bubblewrap', label: '버블랩 뽁뽁이',  sfx: '차락차락~!',     superJump: false },
       ];
 
       const SKINS = [
@@ -573,43 +573,89 @@
           trackVoice(dur + delay);
         }
 
+        function squish(c, pitch, delay = 0) {
+          // 말랑이: 낮게 눌렸다 튀어오르는 쫀득한 소리
+          const t0 = c.currentTime + delay;
+          const dur = 0.26;
+          const n = Math.floor(c.sampleRate * dur);
+          const buf = c.createBuffer(1, n, c.sampleRate);
+          const d = buf.getChannelData(0);
+          let lp = 0;
+          for (let i = 0; i < n; i++) {
+            const t = i / n;
+            lp += ((Math.random() * 2 - 1) - lp) * 0.08;
+            d[i] = lp * Math.pow(1 - t, 2) * (0.6 + 0.4 * Math.sin(t * 60));
+          }
+          const src = c.createBufferSource();
+          src.buffer = buf;
+          const f = c.createBiquadFilter();
+          f.type = 'lowpass';
+          f.frequency.setValueAtTime(380 * pitch, t0);
+          f.frequency.exponentialRampToValueAtTime(1500 * pitch, t0 + 0.09);
+          f.frequency.exponentialRampToValueAtTime(300, t0 + dur);
+          f.Q.value = 5;
+          const g = c.createGain();
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(0.55, t0 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          src.connect(f); f.connect(g); g.connect(c.destination);
+          src.start(t0); src.stop(t0 + dur + 0.02);
+          trackVoice(dur + delay);
+          tone(c, 150 * pitch, 330 * pitch, 0.16, 'sine', 0.13, delay + 0.03);
+        }
+
+        function wappu(c, pitch, delay = 0) {
+          // 왁뿌볼: 작은 구슬이 차르르 부서지는 바삭한 소리
+          const t0 = c.currentTime + delay;
+          const dur = 0.3;
+          const n = Math.floor(c.sampleRate * dur);
+          const buf = c.createBuffer(1, n, c.sampleRate);
+          const d = buf.getChannelData(0);
+          const clicks = 28 + Math.floor(Math.random() * 10);
+          for (let k = 0; k < clicks; k++) {
+            const pos = Math.floor(Math.pow(Math.random(), 1.7) * (n - 400));
+            const amp = (0.4 + Math.random() * 0.6) * (1 - pos / n);
+            const len = 60 + Math.floor(Math.random() * 160);
+            for (let i = 0; i < len; i++) {
+              d[pos + i] += (Math.random() * 2 - 1) * amp * Math.exp(-i / (len * 0.25));
+            }
+          }
+          const src = c.createBufferSource();
+          src.buffer = buf;
+          const hp = c.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 1400 * pitch;
+          const pk = c.createBiquadFilter();
+          pk.type = 'peaking';
+          pk.frequency.value = 4200 * pitch;
+          pk.gain.value = 8;
+          const g = c.createGain();
+          g.gain.value = 0.42;
+          src.connect(hp); hp.connect(pk); pk.connect(g); g.connect(c.destination);
+          src.start(t0); src.stop(t0 + dur + 0.02);
+          trackVoice(dur + delay);
+        }
+
         function playAsmr(type) {
           const c = canPlay(type, 50);
           if (!c) return;
 
           switch (type) {
             case 'mallang':
-              tone(c, 190, 420, 0.14, 'sine', 0.16);
-              noiseBurst(c, 0.06, 900, 2.2, 0.06);
-              break;
-            case 'keycap':
-              noiseBurst(c, 0.022, 3400, 3.5, 0.18);
-              tone(c, 165, 85, 0.045, 'triangle', 0.14, 0.015);
+            case 'slime':
+            case 'velvet':
+              squish(c, type === 'mallang' ? 1 : type === 'slime' ? 1.25 : 0.8);
               break;
             case 'wappuball':
-              tone(c, 540, 880, 0.07, 'sine', 0.10, 0);
-              tone(c, 660, 1040, 0.07, 'sine', 0.09, 0.045);
-              tone(c, 780, 1220, 0.08, 'sine', 0.08, 0.09);
+            case 'keycap':
+            case 'acrylic':
+            case 'bubblewrap':
+              wappu(c, type === 'wappuball' ? 1 : type === 'keycap' ? 0.85 : type === 'acrylic' ? 1.2 : 1.05);
               break;
             case 'popit':
-              tone(c, 320, 760, 0.12, 'sine', 0.16, 0);
-              tone(c, 640, 1280, 0.18, 'triangle', 0.12, 0.05);
-              break;
-            case 'slime':
-              noiseBurst(c, 0.11, 1750, 1.8, 0.11);
-              tone(c, 260, 520, 0.12, 'sine', 0.10, 0.03);
-              break;
-            case 'acrylic':
-              tone(c, 1480, 1480, 0.15, 'sine', 0.11, 0);
-              tone(c, 2220, 2220, 0.11, 'sine', 0.06, 0.02);
-              break;
-            case 'velvet':
-              noiseBurst(c, 0.12, 620, 1.2, 0.12);
-              tone(c, 210, 270, 0.11, 'sine', 0.08);
-              break;
-            case 'bubblewrap':
-              tone(c, 480, 920, 0.045, 'sine', 0.15, 0);
-              tone(c, 560, 1050, 0.045, 'sine', 0.13, 0.05);
+              squish(c, 1.1);
+              wappu(c, 1, 0.06);
+              tone(c, 520, 1250, 0.2, 'sine', 0.09, 0.04);
               break;
             case 'heart':
               tone(c, 784, 1046.5, 0.12, 'sine', 0.12, 0);
@@ -791,116 +837,143 @@
       }
 
       const skinSprites = Object.create(null);
-      function buildSkinSprites() {
-        SKINS.forEach(s => {
-          const { c, g } = makeOffscreen(96, 96);
-          const cx = 48;
-          const cy = 54;
-
-          g.fillStyle = s.ear;
+      const skinBlinkSprites = Object.create(null);
+      function drawMallang(g, s, blink) {
+        const cx = 48, cy = 56;
+        // 그림자
+        g.fillStyle = 'rgba(120, 60, 90, 0.12)';
+        g.beginPath(); g.ellipse(cx, cy + 24, 20, 4, 0, 0, Math.PI * 2); g.fill();
+        // 발
+        g.fillStyle = s.ear;
+        g.beginPath();
+        g.ellipse(cx - 10, cy + 19, 7, 4.5, 0, 0, Math.PI * 2);
+        g.ellipse(cx + 10, cy + 19, 7, 4.5, 0, 0, Math.PI * 2);
+        g.fill();
+        // 귀 (속귀 포함)
+        g.fillStyle = s.ear;
+        g.beginPath();
+        g.ellipse(cx - 15, cy - 22, 8, 12, -0.3, 0, Math.PI * 2);
+        g.ellipse(cx + 15, cy - 22, 8, 12, 0.3, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.45)';
+        g.beginPath();
+        g.ellipse(cx - 15, cy - 21, 4, 7, -0.3, 0, Math.PI * 2);
+        g.ellipse(cx + 15, cy - 21, 4, 7, 0.3, 0, Math.PI * 2);
+        g.fill();
+        // 몸 (말랑한 떡 모양 + 그라데이션)
+        const grd = g.createRadialGradient(cx - 8, cy - 10, 4, cx, cy, 28);
+        grd.addColorStop(0, '#ffffff');
+        grd.addColorStop(0.35, s.color);
+        grd.addColorStop(1, s.ear);
+        g.fillStyle = grd;
+        g.beginPath();
+        g.moveTo(cx - 25, cy + 6);
+        g.bezierCurveTo(cx - 27, cy - 18, cx - 14, cy - 23, cx, cy - 23);
+        g.bezierCurveTo(cx + 14, cy - 23, cx + 27, cy - 18, cx + 25, cy + 6);
+        g.bezierCurveTo(cx + 24, cy + 19, cx + 12, cy + 21, cx, cy + 21);
+        g.bezierCurveTo(cx - 12, cy + 21, cx - 24, cy + 19, cx - 25, cy + 6);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = 'rgba(92, 48, 70, 0.28)';
+        g.lineWidth = 1.6;
+        g.stroke();
+        // 광택
+        g.fillStyle = 'rgba(255,255,255,0.8)';
+        g.beginPath(); g.ellipse(cx - 11, cy - 13, 6, 3.2, -0.5, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(cx - 3, cy - 17, 1.6, 0, Math.PI * 2); g.fill();
+        // 모자/장식
+        if (s.hat === 'bow') {
+          g.fillStyle = s.ribbon;
           g.beginPath();
-          g.ellipse(cx - 14, cy - 22, 7.5, 11, -0.25, 0, Math.PI * 2);
-          g.ellipse(cx + 14, cy - 22, 7.5, 11, 0.25, 0, Math.PI * 2);
+          g.moveTo(cx + 12, cy - 20); g.lineTo(cx + 4, cy - 27); g.lineTo(cx + 4, cy - 14); g.closePath();
+          g.moveTo(cx + 12, cy - 20); g.lineTo(cx + 21, cy - 27); g.lineTo(cx + 21, cy - 14); g.closePath();
           g.fill();
-
-          g.fillStyle = s.color;
+          g.fillStyle = '#ff6b9d';
+          g.beginPath(); g.arc(cx + 12, cy - 20, 3, 0, Math.PI * 2); g.fill();
+        } else if (s.hat === 'sprout') {
+          g.strokeStyle = '#52b788'; g.lineWidth = 2.5;
+          g.beginPath(); g.moveTo(cx, cy - 22); g.quadraticCurveTo(cx + 1, cy - 30, cx, cy - 33); g.stroke();
+          g.fillStyle = '#74c69d';
           g.beginPath();
-          g.ellipse(cx, cy, 24, 21, 0, 0, Math.PI * 2);
+          g.ellipse(cx - 6, cy - 33, 6, 3, 0.4, 0, Math.PI * 2);
+          g.ellipse(cx + 6, cy - 33, 6, 3, -0.4, 0, Math.PI * 2);
           g.fill();
-          g.strokeStyle = 'rgba(92, 48, 70, 0.22)';
-          g.lineWidth = 2;
-          g.stroke();
-
-          g.fillStyle = 'rgba(255,255,255,0.68)';
+        } else if (s.hat === 'star') {
+          g.fillStyle = '#ffd43b';
           g.beginPath();
-          g.ellipse(cx - 9, cy - 10, 7.5, 4.2, -0.35, 0, Math.PI * 2);
-          g.fill();
-
-          if (s.hat === 'bow') {
-            g.fillStyle = s.ribbon;
-            g.beginPath();
-            g.arc(cx - 5, cy - 21, 5, 0, Math.PI * 2);
-            g.arc(cx + 5, cy - 21, 5, 0, Math.PI * 2);
-            g.fill();
-            g.fillStyle = '#ff6b9d';
-            g.beginPath();
-            g.arc(cx, cy - 21, 3, 0, Math.PI * 2);
-            g.fill();
-          } else if (s.hat === 'sprout') {
-            g.strokeStyle = '#52b788';
-            g.lineWidth = 2.5;
-            g.beginPath();
-            g.moveTo(cx, cy - 20);
-            g.quadraticCurveTo(cx + 2, cy - 29, cx + 6, cy - 31);
-            g.stroke();
-            g.fillStyle = '#74c69d';
-            g.beginPath();
-            g.ellipse(cx + 7, cy - 31, 5, 2.8, -0.3, 0, Math.PI * 2);
-            g.fill();
-          } else if (s.hat === 'star') {
-            g.fillStyle = '#ffd43b';
-            g.beginPath();
-            g.arc(cx, cy - 24, 5.5, 0, Math.PI * 2);
-            g.fill();
-          } else if (s.hat === 'berry') {
-            g.fillStyle = '#ff4d6d';
-            g.beginPath();
-            g.arc(cx, cy - 22, 6, 0, Math.PI * 2);
-            g.fill();
-          } else if (s.hat === 'crown') {
-            g.fillStyle = '#ffd166';
-            g.beginPath();
-            g.moveTo(cx - 8, cy - 19);
-            g.lineTo(cx - 9, cy - 28);
-            g.lineTo(cx - 3, cy - 23);
-            g.lineTo(cx, cy - 30);
-            g.lineTo(cx + 3, cy - 23);
-            g.lineTo(cx + 9, cy - 28);
-            g.lineTo(cx + 8, cy - 19);
-            g.closePath();
-            g.fill();
-          } else if (s.hat === 'chick') {
-            g.fillStyle = '#ff922b';
-            g.beginPath();
-            g.moveTo(cx - 3, cy + 1);
-            g.lineTo(cx + 3, cy + 1);
-            g.lineTo(cx, cy + 6);
-            g.closePath();
-            g.fill();
+          for (let i = 0; i < 10; i++) {
+            const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3.2 : 7.5;
+            g.lineTo(cx + 13 + Math.cos(a) * r, cy - 22 + Math.sin(a) * r);
           }
-
+          g.closePath(); g.fill();
+        } else if (s.hat === 'berry') {
+          g.fillStyle = '#ff4d6d';
+          g.beginPath(); g.moveTo(cx - 7, cy - 26); g.quadraticCurveTo(cx, cy - 10, cx + 7, cy - 26); g.quadraticCurveTo(cx, cy - 30, cx - 7, cy - 26); g.fill();
+          g.fillStyle = '#fff3b0';
+          [[-3, -24], [3, -24], [0, -20]].forEach(([dx, dy]) => { g.beginPath(); g.arc(cx + dx, cy + dy, 0.9, 0, Math.PI * 2); g.fill(); });
+          g.fillStyle = '#52b788';
+          g.beginPath(); g.ellipse(cx, cy - 28, 6, 2.2, 0, 0, Math.PI * 2); g.fill();
+        } else if (s.hat === 'crown') {
+          g.fillStyle = '#ffd166';
+          g.beginPath();
+          g.moveTo(cx - 9, cy - 20); g.lineTo(cx - 10, cy - 30); g.lineTo(cx - 4, cy - 25);
+          g.lineTo(cx, cy - 33); g.lineTo(cx + 4, cy - 25); g.lineTo(cx + 10, cy - 30); g.lineTo(cx + 9, cy - 20);
+          g.closePath(); g.fill();
+          g.fillStyle = '#ff6b9d';
+          g.beginPath(); g.arc(cx, cy - 24, 1.8, 0, Math.PI * 2); g.fill();
+        } else if (s.hat === 'chick') {
+          g.fillStyle = s.ribbon;
+          g.beginPath(); g.ellipse(cx, cy - 25, 2.5, 6, 0, 0, Math.PI * 2); g.ellipse(cx + 4, cy - 24, 2, 5, 0.5, 0, Math.PI * 2); g.fill();
+        }
+        // 볼터치
+        g.fillStyle = s.cheek;
+        g.globalAlpha = 0.5;
+        g.beginPath();
+        g.ellipse(cx - 15, cy + 5, 5.5, 3.4, 0, 0, Math.PI * 2);
+        g.ellipse(cx + 15, cy + 5, 5.5, 3.4, 0, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = 1;
+        g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 1;
+        [[-17, 4], [-14, 5], [13, 4], [16, 5]].forEach(([dx, dy]) => { g.beginPath(); g.moveTo(cx + dx, cy + dy - 1.5); g.lineTo(cx + dx - 1, cy + dy + 1.5); g.stroke(); });
+        // 눈
+        if (blink) {
+          g.strokeStyle = '#36202b'; g.lineWidth = 2.2; g.lineCap = 'round';
+          g.beginPath(); g.arc(cx - 8.5, cy - 3, 3.6, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+          g.beginPath(); g.arc(cx + 8.5, cy - 3, 3.6, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+        } else {
           g.fillStyle = '#36202b';
           g.beginPath();
-          g.arc(cx - 8.5, cy - 2, 3.6, 0, Math.PI * 2);
-          g.arc(cx + 8.5, cy - 2, 3.6, 0, Math.PI * 2);
+          g.ellipse(cx - 8.5, cy - 2, 4.3, 5.2, 0, 0, Math.PI * 2);
+          g.ellipse(cx + 8.5, cy - 2, 4.3, 5.2, 0, 0, Math.PI * 2);
           g.fill();
-
           g.fillStyle = '#ffffff';
           g.beginPath();
-          g.arc(cx - 9.6, cy - 3.3, 1.4, 0, Math.PI * 2);
-          g.arc(cx + 7.4, cy - 3.3, 1.4, 0, Math.PI * 2);
+          g.arc(cx - 9.8, cy - 4, 1.9, 0, Math.PI * 2);
+          g.arc(cx + 7.2, cy - 4, 1.9, 0, Math.PI * 2);
           g.fill();
-
-          g.fillStyle = s.cheek;
-          g.globalAlpha = 0.55;
           g.beginPath();
-          g.ellipse(cx - 14, cy + 3, 4.2, 2.6, 0, 0, Math.PI * 2);
-          g.ellipse(cx + 14, cy + 3, 4.2, 2.6, 0, 0, Math.PI * 2);
+          g.arc(cx - 7, cy, 0.9, 0, Math.PI * 2);
+          g.arc(cx + 10, cy, 0.9, 0, Math.PI * 2);
           g.fill();
-          g.globalAlpha = 1;
-
-          if (s.hat !== 'chick') {
-            g.strokeStyle = '#4a2c3a';
-            g.lineWidth = 1.8;
-            g.beginPath();
-            g.arc(cx - 2.3, cy + 3.2, 2.3, 0.1 * Math.PI, 0.9 * Math.PI);
-            g.stroke();
-            g.beginPath();
-            g.arc(cx + 2.3, cy + 3.2, 2.3, 0.1 * Math.PI, 0.9 * Math.PI);
-            g.stroke();
-          }
-
-          skinSprites[s.id] = c;
+        }
+        // 입 (ω)
+        if (s.hat === 'chick') {
+          g.fillStyle = '#ff922b';
+          g.beginPath(); g.moveTo(cx - 3, cy + 3); g.lineTo(cx + 3, cy + 3); g.lineTo(cx, cy + 7); g.closePath(); g.fill();
+        } else {
+          g.strokeStyle = '#4a2c3a'; g.lineWidth = 1.6; g.lineCap = 'round';
+          g.beginPath(); g.arc(cx - 2.2, cy + 4, 2.2, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke();
+          g.beginPath(); g.arc(cx + 2.2, cy + 4, 2.2, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke();
+        }
+      }
+      function buildSkinSprites() {
+        SKINS.forEach(s => {
+          [false, true].forEach(blink => {
+            const { c, g } = makeOffscreen(192, 192);
+            g.scale(2, 2);
+            drawMallang(g, s, blink);
+            (blink ? skinBlinkSprites : skinSprites)[s.id] = c;
+          });
         });
       }
 
@@ -1199,7 +1272,9 @@
 
         const px = player.x;
         const py = player.y + cameraY;
-        const skinSprite = skinSprites[saveData.equippedSkin] || skinSprites.peach;
+        const blinking = (nowSec % 3.2) < 0.13;
+        const pool = blinking ? skinBlinkSprites : skinSprites;
+        const skinSprite = pool[saveData.equippedSkin] || pool.peach;
 
         ctx.save();
         ctx.translate(px, py);
