@@ -1176,14 +1176,20 @@
 
       function pickPlatformType(rowIndex) {
         if (rowIndex <= 1) return PLAT_TYPES[0];
-        if (rowIndex % 5 === 0) return PLAT_TYPES[3];
+        if (rowIndex % (rowIndex > 40 ? 7 : 5) === 0) return PLAT_TYPES[3];
         const pool = PLAT_TYPES.filter(p => p.id !== 'popit');
         return pool[(rowIndex * 3 + Math.floor(Math.random() * pool.length)) % pool.length];
       }
 
       function createPlatformAtRow(rowIndex, forceCenter = false) {
         const y = viewH - 95 - rowIndex * ROW_GAP;
-        const margin = PLAT_W * 0.5 + 14;
+        // 난이도: 층이 오를수록 아주 천천히 (80층에서 최대)
+        const diff = Math.min(1, Math.max(0, (rowIndex - 8) / 72));
+        const w = Math.round(PLAT_W * (1 - 0.2 * diff));
+        const type0 = pickPlatformType(rowIndex);
+        const moving = rowIndex > 12 && !type0.superJump && Math.random() < 0.1 + 0.2 * diff;
+        const amp = moving ? 34 + 16 * diff : 0;
+        const margin = w * 0.5 + 14 + amp;
         const minBound = margin;
         const maxBound = Math.max(margin + 10, viewW - margin);
 
@@ -1191,27 +1197,33 @@
         if (forceCenter) {
           x = viewW * 0.5;
         } else {
-          const maxStep = 140;
+          const maxStep = moving ? 118 : 140 + 22 * diff;
           const lo = Math.max(minBound, lastPlatX - maxStep);
           const hi = Math.min(maxBound, lastPlatX + maxStep);
           x = lo + Math.random() * Math.max(1, hi - lo);
         }
         lastPlatX = x;
 
-        const type = pickPlatformType(rowIndex);
+        const type = type0;
 
-        platforms.push({
+        const plat = {
           row: rowIndex,
           x,
+          baseX: x,
+          amp,
+          moveSpeed: 0.9 + 0.7 * diff,
+          movePhase: Math.random() * Math.PI * 2,
           y,
-          w: PLAT_W,
+          w,
           h: PLAT_H,
           type,
           bounce: 0,
-        });
+        };
+        platforms.push(plat);
 
         if (rowIndex > 1 && Math.random() < 0.34) {
           heartsItems.push({
+            plat,
             x,
             y: y - 22,
             r: 11,
@@ -1310,6 +1322,17 @@
         } else {
           player.vx *= Math.pow(0.001, dt);
           if (Math.abs(player.vx) < 4) player.vx = 0;
+        }
+
+        for (let i = 0; i < platforms.length; i++) {
+          const pl = platforms[i];
+          if (pl.amp) {
+            pl.movePhase += dt * pl.moveSpeed;
+            pl.x = pl.baseX + Math.sin(pl.movePhase) * pl.amp;
+          }
+        }
+        for (let i = 0; i < heartsItems.length; i++) {
+          if (heartsItems[i].plat) heartsItems[i].x = heartsItems[i].plat.x;
         }
 
         const prevY = player.y;
@@ -1413,7 +1436,7 @@
 
         syncMeshes(platforms, platMeshes, createPlat, (p, m) => {
           m.position.set(wx(p.x), wy(p.y) - PLAT_H / 2, 0);
-          m.scale.set(1 + p.bounce * 0.14, 1 - p.bounce * 0.35, 1 + p.bounce * 0.14);
+          m.scale.set((p.w / PLAT_W) * (1 + p.bounce * 0.14), 1 - p.bounce * 0.35, 1 + p.bounce * 0.14);
         });
 
         syncMeshes(heartsItems, heartMeshes, () => new THREE.Mesh(heartGeo, heartMat), (h, m) => {
