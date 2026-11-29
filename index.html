@@ -76,9 +76,12 @@
       align-items: center;
       gap: 4px;
       box-shadow: 0 3px 0 #f7bfd6;
+      white-space: nowrap;
     }
 
     button.icon-btn {
+      white-space: nowrap;
+      font-size: 15px !important;
       background: rgba(255, 255, 255, 0.95);
       border: 2px solid #ffd4e5;
       border-radius: 999px;
@@ -356,9 +359,10 @@
         <div class="pill" id="heartPill">♥ 0</div>
       </div>
       <div class="hud-group">
-        <button class="icon-btn" id="bgmBtn" type="button">🎵 BGM</button>
-        <button class="icon-btn" id="asmrBtn" type="button">🎧 ASMR</button>
-        <button class="icon-btn" id="rouletteOpenBtn" type="button">🎰 룰렛</button>
+        <button class="icon-btn" id="pauseBtn" type="button" title="일시정지">⏸</button>
+        <button class="icon-btn" id="bgmBtn" type="button" title="BGM">🎵</button>
+        <button class="icon-btn" id="asmrBtn" type="button" title="ASMR 도감">🎧</button>
+        <button class="icon-btn" id="rouletteOpenBtn" type="button" title="룰렛">🎰</button>
       </div>
     </div>
 
@@ -401,6 +405,34 @@
         <div class="roulette-status" id="rouletteStatus">하트 15개로 귀여운 말랑이를 뽑아봐!</div>
         <button class="primary-btn" id="spinBtn" type="button">룰렛 돌리기 (15 ♥)</button>
         <div class="skin-chips" id="skinChips"></div>
+        <div class="modal-title" style="margin-top:16px;">🧸 발판 스킨 뽑기</div>
+        <div class="roulette-status" id="themeStatus" style="margin-top:6px;">발판 모양과 소리를 통째로 바꿔봐!</div>
+        <button class="primary-btn" id="themeSpinBtn" type="button">발판 뽑기 (15 ♥)</button>
+        <div class="skin-chips" id="themeChips"></div>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="pauseModal">
+      <div class="modal-box">
+        <div class="modal-title" style="margin-bottom:12px;">⏸ 일시정지</div>
+        <div class="stat-box">
+          🔊 효과음 볼륨 <b id="volLabel">80%</b><br />
+          <input type="range" id="volSlider" min="0" max="100" step="5" style="width:100%; margin-top:8px; accent-color:#ff5c99;" />
+        </div>
+        <button class="primary-btn" id="resumeBtn" type="button">계속하기</button>
+        <div class="secondary-row">
+          <button class="sub-btn" id="pauseRestartBtn" type="button">↻ 처음부터</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="dailyModal">
+      <div class="modal-box">
+        <div class="modal-title">📅 출석 보상</div>
+        <div style="font-size:44px; margin:8px 0;">💝</div>
+        <div class="stat-box" id="dailyText"></div>
+        <div class="skin-chips" id="dailyDays" style="margin:0 0 14px;"></div>
+        <button class="primary-btn" id="dailyOkBtn" type="button">하트 받기!</button>
       </div>
     </div>
 
@@ -457,6 +489,31 @@
         { id: 'rainbow', name: '레인보우 젤리', color: '#ffc8dd', ear: '#bde0fe', cheek: '#ff6b9d', ribbon: '#ffd166', hat: 'star' },
       ];
 
+      const PLAT_THEMES = [
+        { id: 'mix',     name: '기본 믹스',     force: null },
+        { id: 'mallang', name: '올 말랑이',     force: 'mallang' },
+        { id: 'wappu',   name: '올 왁뿌볼',     force: 'wappuball' },
+        { id: 'slime',   name: '버터 슬라임',   force: 'slime' },
+        { id: 'velvet',  name: '벨벳 폼폼',     force: 'velvet' },
+        { id: 'keycap',  name: '청축 키캡',     force: 'keycap' },
+        { id: 'crystal', name: '크리스탈',      force: 'acrylic' },
+        { id: 'bubble',  name: '버블랩 뽁뽁이', force: 'bubblewrap' },
+      ];
+
+      function extraSave(parsed) {
+        const themes = Array.isArray(parsed.unlockedThemes)
+          ? parsed.unlockedThemes.filter(id => PLAT_THEMES.some(t => t.id === id)) : [];
+        if (!themes.includes('mix')) themes.unshift('mix');
+        const vol = Number(parsed.volume);
+        return {
+          unlockedThemes: themes,
+          equippedTheme: themes.includes(parsed.equippedTheme) ? parsed.equippedTheme : 'mix',
+          volume: Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 0.8,
+          lastLogin: typeof parsed.lastLogin === 'string' ? parsed.lastLogin : '',
+          streak: Number.isFinite(parsed.streak) ? parsed.streak : 0,
+        };
+      }
+
       function loadSave() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -469,6 +526,7 @@
               unlockedSkins: Array.isArray(parsed.unlockedSkins) && parsed.unlockedSkins.length > 0
                 ? parsed.unlockedSkins.filter(id => SKINS.some(s => s.id === id))
                 : ['peach'],
+              ...extraSave(parsed),
             };
           }
         } catch (_) {}
@@ -477,6 +535,7 @@
           bestFloor: 0,
           equippedSkin: 'peach',
           unlockedSkins: ['peach'],
+          ...extraSave({}),
         };
       }
 
@@ -498,6 +557,17 @@
         const MAX_VOICES = 6;
         const lastPlayTime = Object.create(null);
         const bgmNotes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 783.99];
+
+        let master = null;
+        let volume = 0.8;
+        function masterOut(c) {
+          if (!master) {
+            master = c.createGain();
+            master.gain.value = volume;
+            master.connect(c.destination);
+          }
+          return master;
+        }
 
         function ensureCtx() {
           if (!ctx) {
@@ -539,7 +609,7 @@
           gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.012);
           gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
           osc.connect(gain);
-          gain.connect(c.destination);
+          gain.connect(masterOut(c));
           osc.start(t0);
           osc.stop(t0 + dur + 0.02);
           trackVoice(dur + delay);
@@ -567,7 +637,7 @@
 
           src.connect(filter);
           filter.connect(gain);
-          gain.connect(c.destination);
+          gain.connect(masterOut(c));
           src.start(t0);
           src.stop(t0 + dur + 0.02);
           trackVoice(dur + delay);
@@ -598,7 +668,7 @@
           g.gain.setValueAtTime(0.0001, t0);
           g.gain.linearRampToValueAtTime(0.55, t0 + 0.02);
           g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-          src.connect(f); f.connect(g); g.connect(c.destination);
+          src.connect(f); f.connect(g); g.connect(masterOut(c));
           src.start(t0); src.stop(t0 + dur + 0.02);
           trackVoice(dur + delay);
           tone(c, 150 * pitch, 330 * pitch, 0.16, 'sine', 0.13, delay + 0.03);
@@ -631,7 +701,7 @@
           pk.gain.value = 8;
           const g = c.createGain();
           g.gain.value = 0.42;
-          src.connect(hp); hp.connect(pk); pk.connect(g); g.connect(c.destination);
+          src.connect(hp); hp.connect(pk); pk.connect(g); g.connect(masterOut(c));
           src.start(t0); src.stop(t0 + dur + 0.02);
           trackVoice(dur + delay);
         }
@@ -697,6 +767,12 @@
 
         return {
           playAsmr,
+          setVolume(v) {
+            volume = v;
+            if (master && ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+          },
+          suspend() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); },
+          resume() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); },
           toggleBgm() {
             return setBgm(!bgmOn);
           },
@@ -981,6 +1057,7 @@
       buildSkinSprites();
 
       let mode = 'start';
+      let paused = false;
       let platforms = [];
       let heartsItems = [];
       let particles = [];
@@ -1002,6 +1079,13 @@
       const keys = { left: false, right: false };
       let pointerActive = false;
       let pointerTargetX = null;
+
+      function visualType(p) {
+        if (p.type.superJump) return p.type;
+        const th = PLAT_THEMES.find(t => t.id === saveData.equippedTheme);
+        if (!th || !th.force) return p.type;
+        return PLAT_TYPES.find(t => t.id === th.force) || p.type;
+      }
 
       function pickPlatformType(rowIndex) {
         if (rowIndex <= 1) return PLAT_TYPES[0];
@@ -1074,6 +1158,7 @@
         player.facing = 1;
 
         mode = 'playing';
+        paused = false;
         updateHud(true);
       }
 
@@ -1122,7 +1207,7 @@
       }
 
       function stepPhysics(dt) {
-        if (mode !== 'playing') return;
+        if (mode !== 'playing' || paused) return;
 
         let moveDir = 0;
         if (keys.left) moveDir -= 1;
@@ -1166,7 +1251,7 @@
               player.scaleY = isSuper ? 1.32 : 1.22;
               p.bounce = 1;
 
-              AudioEngine.playAsmr(p.type.id);
+              AudioEngine.playAsmr(visualType(p).id);
               spawnBurst(p.x, p.y, isSuper ? '#ffd43b' : '#ff85b3');
 
               if (p.row > currentFloor) {
@@ -1246,7 +1331,7 @@
             ctx.stroke();
           }
 
-          const sprite = platSprites[p.type.id];
+          const sprite = platSprites[visualType(p).id];
           const sqY = 1 - p.bounce * 0.28;
           const sqX = 1 + p.bounce * 0.12;
           const dw = (p.w + 12) * sqX;
@@ -1532,6 +1617,139 @@
         AudioEngine.toggleBgm();
         updateHud(true);
       });
+
+      // ===== 발판 스킨 뽑기 =====
+      const themeStatus = document.getElementById('themeStatus');
+      const themeSpinBtn = document.getElementById('themeSpinBtn');
+      const themeChips = document.getElementById('themeChips');
+
+      function renderThemeChips() {
+        themeChips.innerHTML = '';
+        PLAT_THEMES.forEach(t => {
+          const unlocked = saveData.unlockedThemes.includes(t.id);
+          const equipped = saveData.equippedTheme === t.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'skin-chip' + (!unlocked ? ' locked' : '') + (equipped ? ' equipped' : '');
+          btn.textContent = unlocked ? `${equipped ? '★ ' : ''}${t.name}` : `🔒 ${t.name}`;
+          btn.disabled = !unlocked;
+          btn.addEventListener('click', () => {
+            saveData.equippedTheme = t.id;
+            persistSave();
+            renderThemeChips();
+            AudioEngine.playAsmr(t.force || 'mallang');
+          });
+          themeChips.appendChild(btn);
+        });
+        themeSpinBtn.disabled = saveData.hearts < ROULETTE_COST;
+      }
+
+      themeSpinBtn.addEventListener('click', () => {
+        if (saveData.hearts < ROULETTE_COST) return;
+        saveData.hearts -= ROULETTE_COST;
+        themeSpinBtn.disabled = true;
+        const pool = PLAT_THEMES.filter(t => t.id !== 'mix');
+        let step = 0;
+        const total = 14 + Math.floor(Math.random() * pool.length);
+        const tick = () => {
+          const t = pool[step % pool.length];
+          themeStatus.textContent = `🎲 ${t.name}`;
+          AudioEngine.playAsmr('tick');
+          step++;
+          if (step < total) {
+            setTimeout(tick, 60 + step * 9);
+          } else {
+            if (!saveData.unlockedThemes.includes(t.id)) {
+              saveData.unlockedThemes.push(t.id);
+              themeStatus.textContent = `🎉 [${t.name}] 발판 획득 & 장착!`;
+            } else {
+              saveData.hearts += REFUND_AMOUNT;
+              themeStatus.textContent = `✨ 중복 [${t.name}]! +${REFUND_AMOUNT}♥ 환급!`;
+            }
+            saveData.equippedTheme = t.id;
+            persistSave();
+            updateHud(true);
+            renderThemeChips();
+            spinBtn.disabled = spinning || saveData.hearts < ROULETTE_COST;
+            AudioEngine.playAsmr(t.force);
+          }
+        };
+        persistSave();
+        updateHud(true);
+        tick();
+      });
+
+      document.getElementById('rouletteOpenBtn').addEventListener('click', renderThemeChips);
+      document.getElementById('startRouletteBtn').addEventListener('click', renderThemeChips);
+      document.getElementById('goRouletteBtn').addEventListener('click', renderThemeChips);
+
+      // ===== 일시정지 & 볼륨 =====
+      const pauseModal = document.getElementById('pauseModal');
+      const volSlider = document.getElementById('volSlider');
+      const volLabel = document.getElementById('volLabel');
+      AudioEngine.setVolume(saveData.volume);
+      volSlider.value = Math.round(saveData.volume * 100);
+      volLabel.textContent = `${volSlider.value}%`;
+      volSlider.addEventListener('input', () => {
+        saveData.volume = volSlider.value / 100;
+        volLabel.textContent = `${volSlider.value}%`;
+        AudioEngine.setVolume(saveData.volume);
+        persistSave();
+      });
+      volSlider.addEventListener('change', () => AudioEngine.playAsmr('mallang'));
+
+      function setPaused(on) {
+        paused = on;
+        pauseModal.classList.toggle('hidden', !on);
+        document.getElementById('pauseBtn').textContent = on ? '▶' : '⏸';
+        if (!on) lastFrameTime = performance.now();
+      }
+      document.getElementById('pauseBtn').addEventListener('click', () => {
+        if (mode === 'playing') setPaused(!paused);
+      });
+      document.getElementById('resumeBtn').addEventListener('click', () => setPaused(false));
+      document.getElementById('pauseRestartBtn').addEventListener('click', () => {
+        setPaused(false);
+        resetGame();
+      });
+      window.addEventListener('keydown', e => {
+        if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && mode === 'playing') setPaused(!paused);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && mode === 'playing' && !paused) setPaused(true);
+      });
+
+      // ===== 출석 보상 =====
+      function dateKey(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      (function checkDaily() {
+        const today = new Date();
+        const todayKey = dateKey(today);
+        if (saveData.lastLogin === todayKey) return;
+        const y = new Date(today); y.setDate(y.getDate() - 1);
+        saveData.streak = saveData.lastLogin === dateKey(y) ? saveData.streak + 1 : 1;
+        saveData.lastLogin = todayKey;
+        const day = ((saveData.streak - 1) % 7) + 1;
+        const reward = day === 7 ? 30 : 5 + day * 2;
+        saveData.hearts += reward;
+        persistSave();
+        updateHud(true);
+        document.getElementById('dailyText').innerHTML =
+          `연속 출석 <b>${saveData.streak}일째</b>!<br/>오늘의 보상: <b style="color:#ff3b82">+${reward}♥</b>`;
+        const days = document.getElementById('dailyDays');
+        for (let i = 1; i <= 7; i++) {
+          const chip = document.createElement('span');
+          chip.className = 'skin-chip' + (i <= day ? ' equipped' : ' locked');
+          chip.textContent = `${i}일 ${i === 7 ? '30' : 5 + i * 2}♥`;
+          days.appendChild(chip);
+        }
+        document.getElementById('dailyModal').classList.remove('hidden');
+        document.getElementById('dailyOkBtn').addEventListener('click', () => {
+          document.getElementById('dailyModal').classList.add('hidden');
+          AudioEngine.playAsmr('win');
+        });
+      })();
 
       updateHud(true);
     })();
