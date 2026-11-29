@@ -1462,6 +1462,6 @@
       updateHud(true);
     })();
   </script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js"));}</script>
+<script>if("serviceWorker" in navigator){let r=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!r){r=true;location.reload();}});window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(g=>g.update()));}</script>
 </body>
 </html>
